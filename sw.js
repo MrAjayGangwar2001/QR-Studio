@@ -1,8 +1,9 @@
 // Keeps a copy of the page so that it opens quickly, also on a weak connection.
-const CACHE = 'qrstudio-v1';
-// What is needed to open a locked code. Everything else is kept as it is visited.
+const CACHE = 'qrstudio-v2';
+// What is needed to open a code. Other pages and pictures are kept as they are visited.
 const SHELL = [
-  './', 'assets/styles.css', 'assets/app.js', 'assets/unlock.js', 'assets/content.js', 'assets/icon.svg',
+  './', 'assets/styles.css', 'assets/app.js', 'assets/unlock.js', 'assets/online.js', 'assets/content.js',
+  'assets/icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -36,6 +37,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/download/')) return;
+  // Online codes are never kept on the device: a withdrawn code must stay closed.
+  if (url.pathname.startsWith('/api/')) return;
   event.respondWith(
     fromNetwork(request).then((response) => {
       const copy = response.clone();

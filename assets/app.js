@@ -1,4 +1,5 @@
 import { readLocked, looksLocked, unlock, isValidPin, PIN_LENGTH } from './unlock.js';
+import { looksOnline, readOnline, fetchLocked, needsPin, openLocked } from './online.js';
 import { parse, isSafeLink } from './content.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -24,19 +25,28 @@ const pinInput = $('#pin');
 const message = $('#pin-message');
 const output = $('#result');
 const lockCard = $('#lock-card');
-let locked = null;
+const statusCard = $('#status-card');
+let locked = null; // a PIN code from the address
+let online = null; // the locked file of an online code, with its key
+let attempt = 0; // answers that arrive for an earlier code are ignored
+let pictureUrl = '';
 
 function route() {
   const hash = window.location.hash;
-  const wantsUnlock = looksLocked(hash);
+  const isOnline = looksOnline(hash);
+  const wantsUnlock = looksLocked(hash) || isOnline;
   const leaving = !unlockView.hidden && !wantsUnlock;
   home.hidden = wantsUnlock;
   unlockView.hidden = !wantsUnlock;
   document.body.classList.toggle('unlocking', wantsUnlock);
-  document.title = wantsUnlock ? 'Unlock a code · QR Studio' : 'QR Studio · QR codes for Android';
+  if (isOnline) document.title = 'Open a code · QR Studio';
+  else document.title = wantsUnlock ? 'Unlock a code · QR Studio' : 'QR Studio · QR codes for Android';
   forget();
+  locked = null;
+  online = null;
   if (wantsUnlock) {
-    showLockScreen(hash);
+    if (isOnline) showOnline(hash);
+    else showLockScreen(hash);
     window.scrollTo(0, 0);
   } else if (leaving) {
     // Opened from the unlock view: now that the page is visible, go to the section.
@@ -48,8 +58,12 @@ function route() {
 
 /** Removes opened content from the page. */
 function forget() {
+  attempt += 1;
+  if (pictureUrl) URL.revokeObjectURL(pictureUrl);
+  pictureUrl = '';
   output.replaceChildren();
   output.hidden = true;
+  statusCard.hidden = true;
   lockCard.hidden = false;
   pinInput.value = '';
   setMessage('');
@@ -78,6 +92,76 @@ function showLockScreen(hash) {
   else pinInput.focus();
 }
 
+// ------------------------------------------------------------ online codes
+
+const PROBLEMS = {
+  gone: ['Code withdrawn', 'The sender has withdrawn this code.'],
+  expired: ['Code expired', 'This code has expired.'],
+  slow_down: ['Please wait', 'Too many tries. Wait a minute and try again.', true],
+  offline: ['No connection', 'Check your internet and try again.', true],
+  unavailable: ['Not available just now', 'Please try again later.', true],
+  damaged: ['This code could not be opened', 'Please scan it again.', true],
+};
+
+function showStatus(title, text, { busy = false, retry = false } = {}) {
+  lockCard.hidden = true;
+  statusCard.hidden = false;
+  statusCard.classList.toggle('busy', busy);
+  $('#status-title').textContent = title;
+  $('#status-text').textContent = text;
+  $('#status-retry').hidden = !retry;
+}
+
+function showProblem(name) {
+  const [title, text, retry] = PROBLEMS[name];
+  showStatus(title, text, { retry });
+}
+
+async function showOnline(hash) {
+  const mine = attempt;
+  let link = null;
+  try {
+    link = readOnline(hash);
+  } catch {
+    link = null;
+  }
+  if (!window.crypto || !window.crypto.subtle) {
+    showStatus('Cannot open here', 'Please open this page in an up-to-date browser.');
+    return;
+  }
+  if (!link) {
+    showStatus('This link is incomplete', 'Please scan the code again.');
+    return;
+  }
+  showStatus('Opening the code…', '', { busy: true });
+  const answer = await fetchLocked(link.code);
+  if (mine !== attempt) return;
+  if (answer.problem) {
+    showProblem(answer.problem);
+    return;
+  }
+  const withPin = needsPin(answer.bytes);
+  if (withPin === null) {
+    showProblem('damaged');
+    return;
+  }
+  online = { key: link.key, bytes: answer.bytes, withPin };
+  if (withPin) {
+    statusCard.hidden = true;
+    lockCard.hidden = false;
+    pinInput.disabled = false;
+    $('#unlock-button').disabled = true;
+    pinInput.focus();
+    return;
+  }
+  const content = await openLocked(online.bytes, online.key).catch(() => null);
+  if (mine !== attempt) return;
+  if (content) showOnlineContent(content);
+  else showProblem('damaged');
+}
+
+$('#status-retry').addEventListener('click', route);
+
 // ------------------------------------------------------------ PIN entry
 
 let busy = false;
@@ -95,21 +179,24 @@ $('#show-pin').addEventListener('change', (event) => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (busy || !locked || !isValidPin(pinInput.value)) return;
+  const target = online || locked;
+  if (busy || !target || !isValidPin(pinInput.value)) return;
   busy = true;
   const button = $('#unlock-button');
   button.disabled = true;
   button.textContent = 'Opening…';
-  const bytes = locked;
+  const mine = attempt;
   let content = null;
   try {
-    content = await unlock(bytes, pinInput.value);
+    content = target === online
+      ? await openLocked(target.bytes, target.key, pinInput.value)
+      : await unlock(target, pinInput.value);
   } catch {
     content = null;
   }
   busy = false;
   button.textContent = 'Unlock';
-  if (bytes !== locked || unlockView.hidden) return;
+  if (mine !== attempt || unlockView.hidden) return;
   pinInput.value = '';
   if (content === null) {
     setMessage('That PIN did not work. Please try again.', true);
@@ -119,7 +206,8 @@ form.addEventListener('submit', async (event) => {
     pinInput.focus();
   } else {
     pinInput.blur();
-    show(content);
+    if (target === online) showOnlineContent(content);
+    else show(content);
   }
 });
 
@@ -196,12 +284,50 @@ function detailRow(detail) {
   return el('div', { class: 'detail' }, el('div', { class: 'detail-text' }, el('dt', {}, detail.label), value), buttons);
 }
 
-function show(content) {
+function showOnlineContent(content) {
+  if (content.kind === 'text') show(content.text, 'Online code');
+  else showPicture(content);
+}
+
+/** Buttons under opened content. */
+function afterButtons() {
+  let again = null;
+  if (!online) again = () => { forget(); pinInput.focus(); };
+  // An online code is asked for again, so a withdrawn one stays closed.
+  else if (online.withPin) again = route;
+  return el('div', { class: 'after' },
+    again ? el('button', { class: 'button', type: 'button', onclick: again }, 'Lock again') : null,
+    el('a', { class: 'button ghost', href: '#top' }, 'What is QR Studio?'));
+}
+
+function reveal(card, heading) {
+  output.replaceChildren(card, afterButtons());
+  lockCard.hidden = true;
+  statusCard.hidden = true;
+  output.hidden = false;
+  heading.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function showPicture(picture) {
+  pictureUrl = URL.createObjectURL(new Blob([picture.bytes], { type: picture.type }));
+  const extension = picture.type === 'image/jpeg' ? 'jpg' : picture.type.split('/')[1];
+  const heading = el('h1', { tabindex: '-1' }, 'Photo');
+  reveal(el('div', { class: 'card opened' },
+    el('p', { class: 'badge' }, 'Online code · Photo'),
+    heading,
+    el('img', { class: 'received', src: pictureUrl, alt: 'Received photo' }),
+    el('div', { class: 'actions' },
+      el('a', { class: 'button primary', href: pictureUrl, download: 'QR-Studio-photo.' + extension }, 'Save photo')),
+  ), heading);
+}
+
+function show(content, source = 'Unlocked') {
   const info = parse(content);
   const heading = el('h1', { tabindex: '-1' }, info.heading);
-  output.replaceChildren(
+  reveal(
     el('div', { class: 'card opened' },
-      el('p', { class: 'badge' }, 'Unlocked · ' + info.title),
+      el('p', { class: 'badge' }, source + ' · ' + info.title),
       heading,
       info.note ? el('p', { class: 'note' }, info.note) : null,
       el('div', { class: 'actions' }, ...info.actions.map((a, i) => actionButton(a, i === 0)).filter(Boolean)),
@@ -211,15 +337,7 @@ function show(content) {
         el('summary', {}, 'Original text'),
         el('pre', { class: 'exact' }, content),
         el('button', { class: 'mini', type: 'button', onclick: (e) => copyText(content, e.currentTarget) }, 'Copy')),
-    ),
-    el('div', { class: 'after' },
-      el('button', { class: 'button', type: 'button', onclick: () => { forget(); pinInput.focus(); } }, 'Lock again'),
-      el('a', { class: 'button ghost', href: '#top' }, 'What is QR Studio?')),
-  );
-  lockCard.hidden = true;
-  output.hidden = false;
-  heading.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
+    ), heading);
 }
 
 // ------------------------------------------------------------ download details

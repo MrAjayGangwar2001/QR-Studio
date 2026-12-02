@@ -1,0 +1,5 @@
+import { service } from './_lib/live.js';
+
+export function GET(request) {
+  return service.open(request);
+}

@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>QR Studio · QR codes for Android</title>
-  <meta name="description" content="QR Studio is a free Android app that turns text, Wi-Fi, contacts, payments and more into QR codes, scans them back exactly, and can lock a code with a PIN.">
+  <meta name="description" content="QR Studio is a free Android app that turns text, photos, Wi-Fi, contacts, payments and more into QR codes, scans them back exactly, locks a code with a PIN and lets you revoke online codes.">
   <meta name="theme-color" content="#4F46E5">
   <meta property="og:title" content="QR Studio · QR codes for Android">
-  <meta property="og:description" content="Create and scan QR codes offline. Lock a code with a 4-digit PIN.">
+  <meta property="og:description" content="Create and scan QR codes. Lock them with a PIN, send photos and revoke online codes.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -38,6 +38,8 @@
     <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.500 4.500 0 0 1-.500-8.970 6 6 0 0 1 11.600 1.480A3.750 3.750 0 0 1 17.500 18z"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01"/></symbol>
   </svg>
 
   <header class="top">
@@ -46,10 +48,11 @@
       <nav aria-label="Page sections">
         <a href="#features">Features</a>
         <a href="#lock">PIN lock</a>
+        <a href="#online">Revoke</a>
         <a href="#install">Install</a>
         <a href="#faq">Questions</a>
       </nav>
-      <a class="button primary small" data-download href="download/QRStudio-1.1.1.apk" download>
+      <a class="button primary small" data-download href="download/QRStudio-1.2.0.apk" download>
         <svg class="icon"><use href="#i-download"/></svg> Download
       </a>
     </div>
@@ -70,6 +73,12 @@
         </form>
         <p class="quiet">Your PIN and details stay on your device.</p>
       </div>
+      <div id="status-card" class="card lock-card" hidden>
+        <div class="lock-badge"><svg class="icon"><use href="#i-cloud"/></svg></div>
+        <h1 id="status-title">Opening the code…</h1>
+        <p id="status-text" role="status" aria-live="polite"></p>
+        <button id="status-retry" class="button primary wide" type="button" hidden>Try again</button>
+      </div>
       <div id="result" hidden></div>
       <noscript><p class="note">Please turn on JavaScript to open this code.</p></noscript>
     </div>
@@ -81,14 +90,14 @@
         <div>
           <p class="eyebrow">Free Android app</p>
           <h1>Share anything with a <span class="accent">QR code</span>.</h1>
-          <p class="lead">QR Studio turns text, links, Wi-Fi, contacts, payments and more into QR codes, and reads them back exactly as you typed them. It works offline, and you can lock a code with a PIN.</p>
+          <p class="lead">QR Studio turns text, links, photos, Wi-Fi, contacts, payments and more into QR codes, and reads them back exactly. Lock a code with a PIN, or make an online code that you can revoke.</p>
           <div class="cta">
-            <a class="button primary large" data-download href="download/QRStudio-1.1.1.apk" download>
+            <a class="button primary large" data-download href="download/QRStudio-1.2.0.apk" download>
               <svg class="icon"><use href="#i-download"/></svg> Download for Android
             </a>
             <a class="button large" href="#how">How it works</a>
           </div>
-          <p class="meta">Version <span data-version>1.1.1</span> · <span data-size>2.6 MB</span> · Android 6 or newer</p>
+          <p class="meta">Version <span data-version>1.2.0</span> · <span data-size>2.6 MB</span> · Android 6 or newer</p>
           <ul class="trust">
             <li><svg class="icon"><use href="#i-check"/></svg> No ads</li>
             <li><svg class="icon"><use href="#i-check"/></svg> No account</li>
@@ -106,6 +115,7 @@
         <h2>What you can put in a code</h2>
         <p class="sub">Fill in a short form. The receiver scans and gets the details with the right buttons.</p>
         <ul class="types">
+          <li><svg class="icon"><use href="#i-photo"/></svg><b>Photo</b><span>Original or compressed</span></li>
           <li><svg class="icon"><use href="#i-text"/></svg><b>Text</b><span>Any language and emoji</span></li>
           <li><svg class="icon"><use href="#i-link"/></svg><b>Link</b><span>Websites and pages</span></li>
           <li><svg class="icon"><use href="#i-hash"/></svg><b>Number</b><span>IDs, account numbers</span></li>
@@ -176,19 +186,42 @@
       </div>
     </section>
 
-    <section class="section">
+    <section id="online" class="section">
+      <div class="wrap split">
+        <div>
+          <h2>Send photos, and take a code back</h2>
+          <p>Photos, and any code with <b>Online code</b> switched on, are locked on your phone and kept online until you say otherwise.</p>
+          <ul class="list">
+            <li><b>Revoke anytime:</b> after that, a new scan shows that you have withdrawn the code.</li>
+            <li><b>Set an end:</b> 1 hour, 1 day, 7, 30 or 60 days.</li>
+            <li><b>Add a PIN</b> if you want one more lock.</li>
+          </ul>
+        </div>
+        <div class="card pin-steps">
+          <h3>In four steps</h3>
+          <ol class="list">
+            <li>Tap <b>Photo</b>, or switch on <b>Online code</b> in any form.</li>
+            <li>Choose how long it works and create your code.</li>
+            <li>Share the code. The receiver scans it with internet on.</li>
+            <li>Done with it? Open <b>My online codes</b> and tap <b>Revoke</b>.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shade">
       <div class="wrap">
         <h2>Made for your privacy</h2>
         <div class="cards">
-          <article class="card"><h3>Works offline</h3><p>Create and scan codes without internet.</p></article>
-          <article class="card"><h3>No sign-up</h3><p>No account and no ads.</p></article>
-          <article class="card"><h3>No tracking</h3><p>This website uses no cookies or trackers.</p></article>
+          <article class="card"><h3>Works offline</h3><p>Create and scan normal and PIN codes without internet.</p></article>
+          <article class="card"><h3>Locked before upload</h3><p>Online content is locked on your phone. The key travels inside your QR code.</p></article>
+          <article class="card"><h3>No sign-up, no tracking</h3><p>No account and no ads. This website uses no cookies or trackers.</p></article>
           <article class="card"><h3>You choose what is saved</h3><p>Passwords and Wi-Fi codes stay out of history unless you turn that on.</p></article>
         </div>
       </div>
     </section>
 
-    <section id="install" class="section shade">
+    <section id="install" class="section">
       <div class="wrap split">
         <div>
           <h2>Install on Android</h2>
@@ -203,8 +236,8 @@
         <div class="card download-card">
           <img src="assets/icon.svg" alt="" width="72" height="72">
           <h3>QR Studio</h3>
-          <p class="meta">Version <span data-version>1.1.1</span> · <span data-size>2.6 MB</span> · Android 6+</p>
-          <a class="button primary large wide" data-download href="download/QRStudio-1.1.1.apk" download>
+          <p class="meta">Version <span data-version>1.2.0</span> · <span data-size>2.6 MB</span> · Android 6+</p>
+          <a class="button primary large wide" data-download href="download/QRStudio-1.2.0.apk" download>
             <svg class="icon"><use href="#i-download"/></svg> Download app
           </a>
           <p class="meta">Free. The camera is used only for scanning.</p>
@@ -212,15 +245,16 @@
       </div>
     </section>
 
-    <section id="faq" class="section">
+    <section id="faq" class="section shade">
       <div class="wrap narrow">
         <h2>Questions</h2>
         <details class="faq"><summary>Is QR Studio free?</summary><p>Yes. There are no ads and no account.</p></details>
-        <details class="faq"><summary>Does the other person need the app?</summary><p>No. They can scan with their phone camera. A code with a PIN opens on this website.</p></details>
-        <details class="faq"><summary>Can I use it without internet?</summary><p>Yes. You can create and scan codes offline.</p></details>
-        <details class="faq"><summary>Do codes expire?</summary><p>No. Your code keeps its details for as long as you keep it.</p></details>
+        <details class="faq"><summary>Does the other person need the app?</summary><p>No. They can scan with their phone camera. PIN codes and online codes open on this website.</p></details>
+        <details class="faq"><summary>Can I use it without internet?</summary><p>Yes, for normal and PIN codes. Online codes need internet to create and to open.</p></details>
+        <details class="faq"><summary>Do codes expire?</summary><p>Normal and PIN codes do not. Online codes end on the date you choose, or when you revoke them.</p></details>
+        <details class="faq"><summary>Can I take back a code I sent?</summary><p>Yes, if it is an online code. Open My online codes in the app and tap Revoke. What was already opened or saved stays with that person.</p></details>
         <details class="faq"><summary>I forgot the PIN.</summary><p>Create the code again and choose a new PIN.</p></details>
-        <details class="faq"><summary>Can iPhone users open my code?</summary><p>Yes. They can scan it with the camera. A code with a PIN opens on this website.</p></details>
+        <details class="faq"><summary>Can iPhone users open my code?</summary><p>Yes. They can scan it with the camera. PIN codes and online codes open on this website.</p></details>
       </div>
     </section>
   </main>
