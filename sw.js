@@ -1,5 +1,5 @@
 // Keeps a copy of the page so that it opens quickly, also on a weak connection.
-const CACHE = 'qrstudio-v2';
+const CACHE = 'qrstudio-v3';
 // What is needed to open a code. Other pages and pictures are kept as they are visited.
 const SHELL = [
   './', 'assets/styles.css', 'assets/app.js', 'assets/unlock.js', 'assets/online.js', 'assets/content.js',

@@ -1,7 +1,7 @@
 {
-    "version":  "1.2.0",
-    "file":  "download/QRStudio-1.2.0.apk",
-    "bytes":  2605310,
-    "sha256":  "1df1a4ee95c9bc8c45576f38dc2f875374c564069d338fb4c85a58c22be5aa78",
+    "version":  "1.3.0",
+    "file":  "download/QRStudio-1.3.0.apk",
+    "bytes":  2654457,
+    "sha256":  "bee9dce950027b29b5020cb3e69bb8d4dc4e03363950f63e230f97bfe5144fc9",
     "android":  "6.0"
 }
