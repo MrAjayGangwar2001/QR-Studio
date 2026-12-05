@@ -1,6 +1,7 @@
 import { readLocked, looksLocked, unlock, isValidPin, PIN_LENGTH } from './unlock.js';
 import { looksOnline, readOnline, fetchLocked, needsPin, openLocked } from './online.js';
 import { parse, isSafeLink } from './content.js';
+import { loadRelease, keepOffline } from './release.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -340,26 +341,6 @@ function show(content, source = 'Unlocked') {
     ), heading);
 }
 
-// ------------------------------------------------------------ download details
-
-async function loadRelease() {
-  try {
-    const response = await fetch('release.json', { cache: 'no-cache' });
-    if (!response.ok) return;
-    const release = await response.json();
-    if (!/^download\/[A-Za-z0-9._-]+\.apk$/.test(release.file)) return;
-    const size = (release.bytes / 1000000).toFixed(1) + ' MB';
-    for (const link of document.querySelectorAll('[data-download]')) {
-      link.setAttribute('href', release.file);
-      link.setAttribute('download', release.file.split('/').pop());
-    }
-    for (const node of document.querySelectorAll('[data-version]')) node.textContent = release.version;
-    for (const node of document.querySelectorAll('[data-size]')) node.textContent = size;
-  } catch {
-    // The page keeps the details written into it.
-  }
-}
-
 // ------------------------------------------------------------ start
 
 window.addEventListener('hashchange', route);
@@ -367,8 +348,4 @@ window.addEventListener('hashchange', route);
 window.addEventListener('pageshow', (event) => { if (event.persisted) route(); });
 route();
 loadRelease();
-
-if ('serviceWorker' in navigator) {
-  // Lets the page open again without internet after the first visit.
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+keepOffline();

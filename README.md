@@ -102,7 +102,8 @@ signed with the same key.
 
 ## Website
 
-The `website` folder is a static site with the home page, the app download and the unlock page.
+The `website` folder is a static site with the home page, a free QR maker (`make.html`), the app
+download and the unlock page.
 On Vercel, import this repository with **Framework Preset** `Other` and **Root Directory**
 `website`. No build command is needed.
 
@@ -136,7 +137,7 @@ app/src/main/java/com/qrstudio/app/
   util/      save, share, print and actions on scanned content
 app/src/test/          computer tests
 app/src/androidTest/   phone and emulator tests
-website/               home page, download and unlock page
+website/               home page, QR maker, download and unlock page
 publish-website.ps1    builds the app and updates the website
 ```
 
@@ -146,6 +147,7 @@ When changing these pairs, keep them in step:
 |---|---|---|
 | `core/Protected.kt` | `website/assets/unlock.js` | PIN locked codes (older codes must keep opening) |
 | `core/ContentParser.kt` | `website/assets/content.js` | Content types |
+| `core/Forms.kt` | `website/assets/qr-forms.js` | Text inside codes made on the website (checked by `form-vectors.txt`) |
 
 Locked code format `q1`: `<site>/#q1.<base64url(salt[16] | iv[12] | AES-256-GCM output)>`, with the
 key from PBKDF2-HMAC-SHA256 (PIN, salt, 300,000 rounds, 32 bytes).
@@ -153,6 +155,6 @@ key from PBKDF2-HMAC-SHA256 (PIN, salt, 300,000 rounds, 32 bytes).
 ## Credits and copyright
 
 Uses open-source libraries under the Apache License 2.0, including ZXing and the AndroidX
-libraries.
+libraries. The website's QR maker uses qrcode-generator by Kazuhiko Arase (MIT License).
 
 © 2026 Ajay Gangwar. All rights reserved.
